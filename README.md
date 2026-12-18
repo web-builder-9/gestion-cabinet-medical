@@ -1,246 +1,205 @@
-# Gestion d'un cabinet médical
+# API Express du cabinet médical
 
-Projet d'intégration de 3e année de Licence en développement web et multimédia (ISET Djerba, 2026-2027).
-Application web d'un cabinet médical : prise de rendez-vous en ligne, agenda des médecins, dossiers patients,
-consultations et ordonnances, administration du cabinet.
+API REST qui implémente le **CRUD des 12 classes du diagramme de classes** avec **Express** et **MongoDB**
+(séance du 29/11/2026). La base de données est hébergée dans le cloud sur **MongoDB Atlas** ; l'API se teste avec
+**Postman** (collection fournie dans [`postman/`](postman)).
 
-L'application suit les livrables présentés à l'encadrante : cahier des charges (30 besoins fonctionnels BF,
-23 règles de gestion RG, 14 besoins non fonctionnels BNF), diagrammes UML et 17 maquettes.
+Le guide pour présenter et défendre le code est dans [`GUIDE-SOUTENANCE.md`](GUIDE-SOUTENANCE.md).
 
-Équipe : Mohamed Ali Sahlaoui, Houssem Ghandri, Wassim Ibn Rhouma, Sofiane Haj Smail.
-Encadrante : Mme Mouna Kort.
+| Outil                | Rôle                                                                     |
+| -------------------- | ------------------------------------------------------------------------ |
+| Node.js 22 ou plus   | Exécute le JavaScript côté serveur                                        |
+| Express 5            | Serveur HTTP : routes, middlewares, réponses JSON                         |
+| Mongoose 9           | Schémas, validation et requêtes MongoDB                                   |
+| MongoDB Atlas        | Base de données dans le cloud (offre gratuite M0)                         |
+| bcryptjs             | Hachage des mots de passe                                                 |
+| jsonwebtoken         | Jeton de connexion (JWT) pour les routes protégées                        |
+| pdfkit               | Ordonnance au format PDF                                                  |
+| node:test, supertest | Tests automatiques (`npm test`), lancés aussi par GitHub Actions          |
 
-## Fonctionnalités par rôle
+## 1. Créer la base sur MongoDB Atlas
 
-| Rôle               | Ce qu'il peut faire                                                                                                                                                                                                                                     |
-| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Visiteur           | Voir tous les médecins, leur spécialité et leur prochain créneau ; chercher par nom ou spécialité (BF-01, BF-02) ; créer son compte patient (BF-03).                                                                                                         |
-| Patient            | Prendre rendez-vous en 3 étapes (BF-07, BF-08) ; modifier ou annuler jusqu'à 24 h avant (BF-09, RG-16) ; suivre ses rendez-vous (BF-10) ; lire ses comptes rendus et télécharger ses ordonnances (BF-11) ; modifier son profil et son mot de passe (BF-05). |
-| Secrétaire         | Gérer les dossiers patients (BF-12) ; prendre, confirmer, déplacer, annuler un rendez-vous (BF-13, BF-14) ; planning du jour et de la semaine de tous les médecins (BF-15) ; marquer un patient absent (BF-16).                                            |
-| Médecin            | Définir sa semaine type et ses indisponibilités (BF-17, BF-18) ; agenda jour et semaine (BF-19) ; dossier médical et historique des consultations (BF-20) ; enregistrer une consultation (BF-21) ; ordonnance PDF (BF-22).                                |
-| Administrateur     | Comptes du personnel et rôles (BF-23, BF-24) ; spécialités (BF-25) ; paramètres du cabinet (BF-26) ; statistiques du mois (BF-27).                                                                                                                     |
-| Service de notification | E-mail au patient à chaque prise, confirmation, modification ou annulation (BF-28) ; rappel automatique avant le rendez-vous (BF-29).                                                                                                             |
+Une seule personne du groupe crée le cluster, puis partage la chaîne de connexion **en privé** (jamais sur GitHub).
 
-Chaque changement d'état d'un rendez-vous est historisé avec sa date et son auteur (BF-30, RG-23).
+1. Créer un compte sur [cloud.mongodb.com](https://cloud.mongodb.com) (ou se connecter avec Google).
+2. **Create** / **Build a Database** → offre **Free (M0)** → fournisseur AWS, région la plus proche
+   (Francfort, Paris…) → garder le nom `Cluster0` → **Create Deployment**.
+3. **Utilisateur de la base** (*Security Quickstart* ou *Database Access*) : *Username and Password*, choisir un nom
+   (par exemple `cabinet`) et un mot de passe **sans caractères spéciaux** (lettres et chiffres) pour éviter d'avoir à
+   les encoder dans l'URL → **Create User**. Chaque membre peut avoir son propre utilisateur.
+4. **Accès réseau** (*Network Access* → *Add IP Address*) : pour la démo, **Allow access from anywhere**
+   (`0.0.0.0/0`), car l'adresse IP change entre la maison, l'ISET et le partage de connexion du téléphone.
+5. **Chaîne de connexion** : *Database* → **Connect** → **Drivers** → Node.js. Copier la chaîne :
+   `mongodb+srv://cabinet:<db_password>@cluster0.xxxxx.mongodb.net/?retryWrites=true&w=majority&appName=Cluster0`
+6. Remplacer `<db_password>` par le mot de passe, et ajouter le nom de la base **avant le `?`** :
+   `...mongodb.net/cabinet_medical?retryWrites=...`
 
-> **API Express + MongoDB** : le dossier [`api-express/`](api-express) contient une API REST (Express, MongoDB Atlas)
-> avec le CRUD des 12 classes du diagramme de classes, testable avec Postman (séance du 29/11/2026). Voir son
-> [README](api-express/README.md) et son [guide de soutenance](api-express/GUIDE-SOUTENANCE.md).
+Les données se consultent ensuite dans Atlas (*Browse Collections*) ou avec MongoDB Compass (même chaîne).
 
-## Stack
-
-- Laravel 13 (PHP 8.3 minimum), MySQL en développement, SQLite en mémoire pour les tests
-- Blade, Tailwind CSS 4 (plugin Vite) et Alpine.js
-- Authentification : Laravel Breeze (pile Blade), interface en français
-- PDF des ordonnances : `barryvdh/laravel-dompdf`
-- E-mails : Laravel Mail (écrits dans les logs en local) ; rappels : planificateur de tâches Laravel
-- Tests : PHPUnit (plus de 300 tests Feature) ; CI : GitHub Actions à chaque push et pull request
-
-## Installation
-
-Prérequis : PHP 8.3 ou plus (extensions `pdo_mysql`, `pdo_sqlite`, `mbstring`, `intl`, `zip`, `dom`), Composer,
-Node.js 22 et npm, MySQL 8 ou MariaDB (XAMPP, Laragon, WAMP ou DBngin conviennent).
+## 2. Installer et lancer
 
 ```bash
-git clone https://github.com/web-builder-9/gestion-cabinet-medical.git
-cd gestion-cabinet-medical
-
-composer install
+cd api-express
 npm install
-
-cp .env.example .env        # sous Windows : copy .env.example .env
-php artisan key:generate
+cp .env.example .env        # Windows : copy .env.example .env
+# Ouvrir .env et coller la chaîne Atlas dans MONGODB_URI
+npm run seed                # données de démonstration (vide d'abord les collections !)
+npm run dev                 # démarre l'API et la relance à chaque modification
 ```
 
-Créer la base de données (phpMyAdmin ou en SQL), puis renseigner `DB_PASSWORD` dans `.env` si besoin :
+Le terminal affiche :
 
-```sql
-CREATE DATABASE cabinet_medical CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+```text
+Connecté à MongoDB, base « cabinet_medical »
+API démarrée : http://localhost:3000/api
 ```
 
-```bash
-php artisan migrate:fresh --seed   # tables + données de démonstration fictives
-composer run dev                   # serveur + Vite (ou : php artisan serve et npm run dev dans deux terminaux)
-```
+`http://localhost:3000/api` dans le navigateur liste les ressources. Chaque requête reçue s'affiche ensuite dans le
+terminal (`GET /api/patients 200 41.2 ms`).
 
-L'application est sur http://localhost:8000. Sans MySQL, on peut aussi utiliser SQLite : `DB_CONNECTION=sqlite` dans
-`.env` (le fichier `database/database.sqlite` est créé par `php artisan migrate`).
+Comptes de démonstration (mot de passe `password`) : `admin@cabinet.test`, `secretaire@cabinet.test`,
+`medecin@cabinet.test`, `m.saidi@cabinet.test`, `l.ammar@cabinet.test`, `patient@cabinet.test`.
+`h.mabrouk@cabinet.test` est désactivé (sa connexion est refusée).
 
-## Comptes de démonstration
+## 3. Tester avec Postman
 
-Mot de passe de tous les comptes : `password`. Toutes les données sont fictives (seeders).
+1. Postman → **Import** → fichier `postman/cabinet-medical.postman_collection.json`.
+2. La variable `baseUrl` de la collection vaut `http://localhost:3000/api`.
+3. Lancer toute la collection (**Run**), ou les requêtes une par une, **dans l'ordre des dossiers** : chaque
+   « Créer » garde l'identifiant obtenu dans une variable (`{{specialiteId}}`, `{{medecinId}}`…) que les requêtes
+   suivantes réutilisent. Les tests de chaque requête (onglet *Test Results*) vérifient le code de réponse.
+4. Le dossier **13** montre les règles métier (erreurs 400, 404 et 409 attendues), le dossier **14** supprime tout ce
+   que la collection a créé, dans l'ordre inverse des dépendances.
 
-| Rôle           | E-mail                    | Remarque                                                          |
-| -------------- | ------------------------- | ----------------------------------------------------------------- |
-| Administrateur | `admin@cabinet.test`      | Ridha Ferjani                                                     |
-| Secrétaire     | `secretaire@cabinet.test` | Nadia Jlassi (`h.mabrouk@cabinet.test` : compte désactivé)        |
-| Médecin        | `medecin@cabinet.test`    | Dr Salma Ben Ali, médecine générale                               |
-| Médecin        | `m.saidi@cabinet.test`    | Dr Mehdi Saidi, pédiatrie                                         |
-| Médecin        | `l.ammar@cabinet.test`    | Dr Leila Ammar, cardiologie                                       |
-| Patiente       | `patient@cabinet.test`    | Amira Ben Salah : rendez-vous à venir, historique, compte rendu   |
-
-`php artisan migrate:fresh --seed` remet la base à zéro à tout moment (les dates des rendez-vous de démonstration
-sont calculées à partir du jour où la commande est lancée).
-
-### Parcours de démonstration conseillé
-
-1. **Visiteur** : page d'accueil, recherche « pédiatrie », bouton « Prendre rendez-vous » (demande de connexion).
-2. **Patiente** (`patient@cabinet.test`) : « Prendre rendez-vous », choisir un créneau, envoyer la demande : elle est
-   « En attente ». Sur « Mes rendez-vous » : modifier, annuler, dernier compte rendu, ordonnance PDF.
-3. **Secrétaire** : tableau de bord, « Demandes en ligne à confirmer » → Confirmer ; nouveau rendez-vous sur un créneau
-   déjà pris pour voir le refus (RG-12) et les créneaux proposés ; planning de la semaine.
-4. **Médecin** (`medecin@cabinet.test`) : agenda, « Mes disponibilités » (essayer une plage qui chevauche), fiche d'un
-   patient, « Consultations » → Commencer, puis « Enregistrer et imprimer l'ordonnance ».
-5. **Administrateur** : créer un compte (invitation par e-mail), désactiver Dr Saidi (refus RG-08 s'il a des
-   rendez-vous), spécialités et paramètres, activité du mois.
-
-## E-mails et rappels
-
-En local, `MAIL_MAILER=log` : les e-mails (invitations, confirmations, rappels) sont écrits dans
-`storage/logs/laravel.log` au lieu d'être envoyés. Le journal des e-mails d'un rendez-vous est aussi visible sur sa fiche.
-
-```bash
-php artisan rendez-vous:rappels   # envoie les rappels des rendez-vous confirmés des prochaines 24 h
-php artisan schedule:work         # lance le planificateur en local (rappels toutes les heures)
-```
+Si une requête « Créer » répond 409 (données d'une exécution interrompue), lancer le dossier 14 ou `npm run seed`.
 
 ## Routes
 
-URL en français, noms de routes en anglais (conventions Laravel). Chaque groupe est protégé par le middleware `role`,
-puis chaque action par sa Policy (`app/Policies`).
+Chaque classe a les cinq mêmes routes. Exemple avec les spécialités :
 
-### Public et compte
+| Méthode  | URL                     | Action                 | Réponse                          |
+| -------- | ----------------------- | ---------------------- | -------------------------------- |
+| `GET`    | `/api/specialites`      | Lister                 | 200 + tableau                    |
+| `GET`    | `/api/specialites/:id`  | Afficher               | 200, ou 404                      |
+| `POST`   | `/api/specialites`      | Créer (corps JSON)     | 201 + document créé, ou 400, 409 |
+| `PUT`    | `/api/specialites/:id`  | Modifier (champs envoyés) | 200, ou 400, 404, 409         |
+| `DELETE` | `/api/specialites/:id`  | Supprimer              | 200 + message, ou 404, 409       |
 
-| Méthode | URL                               | Nom                 | Accès         | Rôle de la page                                 |
-| ------- | --------------------------------- | ------------------- | ------------- | ----------------------------------------------- |
-| GET     | `/`                               | `home`              | tous          | Médecins, recherche, prochain créneau (maq. 1)  |
-| GET/POST| `/inscription`                    | `register`          | invité        | Création d'un compte patient (maq. 2)           |
-| GET/POST| `/login`                          | `login`             | invité        | Connexion (maq. 3)                              |
-| GET/POST| `/forgot-password`, `/reset-password/{token}` | `password.*` | invité | Mot de passe oublié, invitation             |
-| GET     | `/dashboard`                      | `dashboard`         | connecté      | Page d'arrivée selon le rôle                    |
-| GET/PATCH| `/profile`                       | `profile.*`         | connecté      | Profil et mot de passe                          |
+| Classe            | URL                        | Routes en plus                                          |
+| ----------------- | -------------------------- | ------------------------------------------------------- |
+| Utilisateur       | `/api/utilisateurs`        | `POST /connexion` (seConnecter, renvoie un jeton) ; `GET /moi` (protégée par le jeton) ; filtre `?role=` |
+| Patient           | `/api/patients`            |                                                         |
+| Medecin           | `/api/medecins`            | filtre `?specialite=`                                   |
+| Specialite        | `/api/specialites`         |                                                         |
+| DossierMedical    | `/api/dossiers-medicaux`   | filtre `?patient=`                                      |
+| RendezVous        | `/api/rendez-vous`         | `PATCH /:id/etat` (changerEtat) ; filtres `?medecin=&patient=&etat=` |
+| Indisponibilite   | `/api/indisponibilites`    | filtre `?medecin=`                                      |
+| Disponibilite     | `/api/disponibilites`      | filtre `?medecin=`                                      |
+| HistoriqueEtat    | `/api/historiques-etats`   | filtre `?rendezVous=`                                   |
+| Consultation      | `/api/consultations`       | `GET /:id/ordonnance` (genererOrdonnancePDF) ; filtre `?rendezVous=` |
+| Notification      | `/api/notifications`       | filtres `?rendezVous=&envoyee=&type=`                   |
+| ParametresCabinet | `/api/parametres-cabinet`  | un seul document (une seconde création → 409)           |
 
-### Espace patient (`role:patient`)
+Exemple de création :
 
-| Méthode | URL                                     | Nom                     | Rôle de la page                              |
-| ------- | --------------------------------------- | ----------------------- | -------------------------------------------- |
-| GET     | `/dashboard`                            | `dashboard`             | Mes rendez-vous (maq. 6)                     |
-| GET/POST| `/prendre-rendez-vous`                  | `booking.create/store`  | Médecin puis créneau (maq. 5)                |
-| GET/PUT | `/mes-rendez-vous/{rdv}/modifier`       | `booking.edit/update`   | Modifier (remet « En attente »)              |
-| PATCH   | `/mes-rendez-vous/{rdv}/annuler`        | `booking.cancel`        | Annuler (jusqu'à 24 h avant)                 |
-| GET     | `/mes-comptes-rendus`                   | `my-consultations.index`| Comptes rendus en lecture seule              |
+```http
+POST /api/rendez-vous
+Content-Type: application/json
 
-### Secrétariat et médecins (`role:doctor,secretary`)
+{
+  "patient": "6743f1c2a9e5b8d4c1f0a123",
+  "medecin": "6743f1c2a9e5b8d4c1f0a456",
+  "debut": "2026-12-14T09:00:00+01:00",
+  "fin": "2026-12-14T09:30:00+01:00",
+  "motif": "Baisse de la vue"
+}
+```
 
-| Méthode | URL                                       | Nom                                   | Rôle de la page                                  |
-| ------- | ----------------------------------------- | ------------------------------------- | ------------------------------------------------ |
-| GET     | `/dashboard`                              | `dashboard`                           | Tableau de bord du secrétariat (maq. 7)          |
-| GET     | `/patients`                               | `patients.index`                      | Liste et recherche (maq. 8)                      |
-| GET/POST| `/patients/create`, `/patients`           | `patients.create/store`               | Nouveau dossier (maq. 9)                         |
-| GET     | `/patients/{patient}`                     | `patients.show`                       | Dossier patient (maq. 13)                        |
-| GET/PUT | `/patients/{patient}/edit`                | `patients.edit/update`                | Modifier l'identité                              |
-| DELETE  | `/patients/{patient}`                     | `patients.destroy`                    | Archiver (médecin)                               |
-| GET     | `/patients/archives`                      | `patients.archived`                   | Dossiers archivés (médecin)                      |
-| PATCH   | `/patients/{patient}/restore`             | `patients.restore`                    | Restaurer (médecin)                              |
-| GET/PUT | `/patients/{patient}/dossier/edit`        | `patients.medical-record.*`           | Dossier médical (médecin)                        |
-| POST    | `/patients/{patient}/invitation`          | `patients.invite`                     | Envoyer l'accès à l'espace patient               |
-| GET     | `/rendez-vous`                            | `appointments.index`                  | Liste filtrée des rendez-vous                    |
-| GET/POST| `/rendez-vous/nouveau`, `/rendez-vous`    | `appointments.create/store`           | Nouveau rendez-vous (maq. 10)                    |
-| GET     | `/rendez-vous/{rdv}`                      | `appointments.show`                   | Fiche, historique des états, e-mails envoyés     |
-| GET/PUT | `/rendez-vous/{rdv}/deplacer`             | `appointments.edit/update`            | Déplacer                                         |
-| PATCH   | `/rendez-vous/{rdv}/confirmer`            | `appointments.confirm`                | En attente → Confirmé                            |
-| PATCH   | `/rendez-vous/{rdv}/annuler`              | `appointments.cancel`                 | → Annulé                                         |
-| PATCH   | `/rendez-vous/{rdv}/absent`               | `appointments.no-show`                | Confirmé → Absent (heure passée)                 |
-| GET     | `/agenda?vue=jour\|semaine&date=&medecin=`| `agenda`                              | Agenda (maq. 11)                                 |
+Les dates s'envoient avec le fuseau de Djerba (`+01:00`) ; MongoDB les enregistre et les renvoie en UTC
+(`2026-12-14T08:00:00.000Z` = 9 h à Djerba).
 
-### Espace médecin (`role:doctor`)
+## Codes de réponse
 
-| Méthode | URL                                      | Nom                               | Rôle de la page                          |
-| ------- | ---------------------------------------- | --------------------------------- | ---------------------------------------- |
-| GET/POST| `/disponibilites`                        | `availabilities.index/store`      | Semaine type (maq. 12)                   |
-| GET/PUT/DELETE | `/disponibilites/{plage}[/modifier]` | `availabilities.edit/update/destroy` | Modifier ou supprimer une plage     |
-| POST/DELETE | `/indisponibilites[/{id}]`           | `unavailabilities.store/destroy`  | Déclarer ou retirer une indisponibilité  |
-| GET     | `/consultations`                         | `consultations.index`             | Patients du jour, derniers comptes rendus|
-| GET/POST| `/rendez-vous/{rdv}/consultation`        | `consultations.create/store`      | Enregistrer la consultation (maq. 14)    |
-| GET     | `/consultations/{consultation}`          | `consultations.show`              | Compte rendu                             |
-| GET/PUT | `/consultations/{consultation}/modifier` | `consultations.edit/update`       | Modifier (auteur seulement)              |
+| Code | Signification                                         | Exemple                                         |
+| ---- | ----------------------------------------------------- | ----------------------------------------------- |
+| 200  | Succès                                                | liste, affichage, modification, suppression     |
+| 201  | Ressource créée                                       | `POST /api/patients`                            |
+| 400  | Données invalides (détail par champ dans `erreurs`)   | champ obligatoire manquant, identifiant mal formé |
+| 401  | Connexion refusée ou jeton manquant                   | mauvais mot de passe, compte désactivé, jeton absent, faux ou expiré |
+| 404  | Ressource ou route introuvable                        | `GET /api/patients/<id inconnu>`                |
+| 409  | Conflit avec les données existantes                   | e-mail déjà utilisé, créneau pris, transition interdite |
+| 500  | Erreur imprévue du serveur (détail dans le terminal)  |                                                 |
 
-Ordonnance (`role:doctor,patient`, patient concerné seulement) : `GET /consultations/{consultation}/ordonnance`
-(`consultations.prescription`, aperçu imprimable, maq. 15) et `GET /consultations/{consultation}/ordonnance/pdf`
-(`consultations.prescription.pdf`).
+## Règles métier
 
-### Administration (`role:admin`)
-
-| Méthode | URL                                          | Nom                                  | Rôle de la page                           |
-| ------- | -------------------------------------------- | ------------------------------------ | ----------------------------------------- |
-| GET/POST| `/admin/utilisateurs`                        | `admin.users.index/store`            | Comptes du personnel (maq. 16)            |
-| GET/PUT | `/admin/utilisateurs/{user}/modifier`        | `admin.users.edit/update`            | Modifier un compte                        |
-| PATCH   | `/admin/utilisateurs/{user}/desactiver`, `/reactiver` | `admin.users.deactivate/activate` | Désactiver (RG-08) ou réactiver |
-| POST    | `/admin/utilisateurs/{user}/invitation`      | `admin.users.invite`                 | Renvoyer l'invitation                     |
-| GET/PUT | `/admin/parametres`                          | `admin.settings[.update]`            | Paramètres et activité du mois (maq. 17)  |
-| POST/PUT/DELETE | `/admin/specialites[/{specialite}]`  | `admin.specialties.*`                | Spécialités (RG-07)                       |
-
-## Règles de gestion dans le code
-
-| Règle        | Où                                                                                                    |
-| ------------ | ----------------------------------------------------------------------------------------------------- |
-| RG-01, RG-03 | `App\Enums\Role`, middleware `role`, `UserPolicy`, inscription publique limitée aux patients            |
-| RG-02        | Validation `unique`, `LoginRequest` et middleware `EnsureAccountIsActive` (compte désactivé)          |
-| RG-04        | `Password::defaults()` dans `AppServiceProvider`                                                      |
-| RG-05        | `PatientRequest`, `RegisterPatientRequest` (téléphone unique, au format `22 123 456`)                 |
-| RG-06, RG-07 | `Doctor` (une spécialité), `SpecialtyPolicy::delete`                                                   |
-| RG-08        | `Admin\UserController::deactivate`                                                                    |
-| RG-09, RG-10 | `Doctor\AvailabilityRequest`                                                                          |
-| RG-11        | `App\Services\SlotFinder`                                                                             |
-| RG-12 à RG-14| `App\Services\Booking` (secrétariat et espace patient)                                                |
-| RG-15        | `AppointmentController::store` (Confirmé), `Patient\BookingController::store` (En attente)            |
-| RG-16        | `Appointment::canBeChangedOnline()`, `AppointmentPolicy`                                              |
-| RG-17        | `App\Enums\AppointmentStatus::allowedTransitions()`, `Appointment::changeStatus()`                    |
-| RG-18 à RG-21| `Doctor\ConsultationController`, `ConsultationPolicy`, `MedicalRecordPolicy`                          |
-| RG-22        | Pas de suppression : annulation, désactivation, `SoftDeletes` des patients ; Policies `delete` à `false` |
-| RG-23        | Événements du modèle `Appointment` → table `appointment_status_changes`                               |
+| Règle                                   | Où                                                             | Réponse |
+| --------------------------------------- | -------------------------------------------------------------- | ------- |
+| E-mail, téléphone, CIN, libellé uniques | index `unique` des schémas                                     | 409     |
+| Référence vers un document existant     | validateur `doitExister` (`models/validateurs.js`)             | 400     |
+| Mot de passe haché, jamais renvoyé      | hook `pre('save')`, `select: false`, `toJSON` (`Utilisateur.js`) |       |
+| RG-02 : compte désactivé                | `seConnecter()` et `exigerConnexion`                           | 401     |
+| Route protégée par jeton JWT            | `exigerConnexion` (`middlewares/authentification.js`)          | 401     |
+| RG-12 : pas de chevauchement            | `chevauche()`, `trouverConflit()` (`RendezVous.js`)            | 409     |
+| RG-17 : transitions d'état              | `TRANSITIONS` (`enums.js`), `changerEtat()`                    | 409     |
+| RG-23 : historique des états            | `changerEtat()` crée un `HistoriqueEtat`                       |         |
+| Compositions                            | suppression en cascade (dossier, disponibilités, historique)   |         |
+| Suppression d'un élément utilisé        | spécialité exercée, patient ou médecin avec rendez-vous        | 409     |
 
 ## Organisation du code
 
-```
-app/Enums             statuts et listes fixes (rôles, états d'un rendez-vous, jours…)
-app/Http/Controllers  contrôleurs minces ; sous-dossiers Admin, Doctor, Patient, Auth
-app/Http/Requests     validation (FormRequest)
-app/Policies          droits de chaque action, une Policy par modèle
-app/Services          logique métier : SlotFinder, Booking, DayPlanning, WeekAgenda, Statistics, AppointmentNotifier
-app/Notifications     e-mails (invitation, rendez-vous, mot de passe oublié)
-resources/views       vues Blade en français, composants dans components/
-tests/Feature         tests par module (Admin, Appointments, Consultations, Doctor, Notifications, PatientSpace, Patients)
+```text
+api-express/
+├── server.js               point d'entrée : lit .env, se connecte à MongoDB, démarre Express
+├── src/
+│   ├── app.js              application Express : middlewares, routes, gestion des erreurs
+│   ├── config/db.js        connexion Mongoose
+│   ├── routes/             un fichier de routes par classe + index.js (préfixe /api)
+│   ├── controllers/        un contrôleur par classe : lister, afficher, creer, modifier, supprimer
+│   ├── models/             un schéma Mongoose par classe + enums.js, validateurs.js, index.js
+│   ├── middlewares/        erreurs.js (404 et erreurs), authentification.js (jeton JWT)
+│   └── utils/              ErreurApi, choisir (champs autorisés), dates, jeton (JWT)
+├── scripts/seed.js         données de démonstration
+├── tests/                  tests node:test + supertest
+└── postman/                collection Postman
 ```
 
 ## Tests
 
 ```bash
-php artisan test
-php artisan test --filter=BookingTest
+npm test
 ```
 
-Les tests utilisent SQLite en mémoire : ils ne touchent pas à votre base. Ils tournent aussi sur GitHub (onglet Actions)
-à chaque push. La matrice des droits par rôle est dans `tests/Feature/PolicyTest.php`.
+Les tests sans base (règles, erreurs d'Express) tournent partout. Les tests du CRUD ont besoin d'une base **dédiée**,
+vidée avant chaque test : `MONGODB_URI_TEST` dans `.env`, dont le nom de base doit contenir `test`
+(par exemple `mongodb://localhost:27017/cabinet_medical_test`, ou une base `cabinet_medical_test` sur Atlas).
+Sans elle, ils sont ignorés. GitHub Actions ([`api-express.yml`](../.github/workflows/api-express.yml)) les lance à
+chaque push avec un serveur MongoDB, remplit une base de démonstration et exécute toute la collection Postman.
 
-## Déploiement
+## Dépannage le jour de la démo
 
-L'application se déploie sur Railway (MySQL, HTTPS, planificateur pour les rappels) : voir
-[`docs/deploiement-railway.md`](docs/deploiement-railway.md).
+Tester la connexion **sur le réseau de l'ISET avant la séance** : certains réseaux bloquent le port 27017 utilisé
+par Atlas.
 
-## Travailler en équipe
+| Message                                                    | Cause probable et solution                                  |
+| ---------------------------------------------------------- | ----------------------------------------------------------- |
+| `MONGODB_URI manquant`                                     | Fichier `.env` absent : `cp .env.example .env`              |
+| `bad auth : authentication failed`                         | Utilisateur ou mot de passe Atlas faux (les caractères spéciaux doivent être encodés : `@` → `%40`) |
+| `Server selection timed out` / `MongoServerSelectionError` | IP non autorisée (*Network Access*) ou port bloqué : passer par le partage de connexion du téléphone |
+| `querySrv ECONNREFUSED` / `ENOTFOUND _mongodb._tcp`        | DNS du réseau : ajouter `DNS_SERVEURS=8.8.8.8,1.1.1.1` dans `.env` |
+| `EADDRINUSE :::3000`                                       | Port déjà pris : fermer l'autre serveur ou mettre `PORT=3001` |
 
-1. Partir d'une `main` à jour : `git checkout main && git pull`.
-2. Une branche par fonctionnalité : `git checkout -b feature/ma-fonctionnalite`.
-3. Petits commits au format `type: description` (`feat`, `fix`, `refactor`, `test`, `docs`, `chore`, `ci`).
-4. `vendor/bin/pint` puis `php artisan test` avant de pousser ; pull request relue par un autre membre, CI au vert.
+Plan B sans Internet : installer MongoDB Community Server, mettre
+`MONGODB_URI=mongodb://127.0.0.1:27017/cabinet_medical` dans `.env`, puis `npm run seed`.
 
-Le suivi des tâches se fait dans Jira : le fichier [`docs/jira-backlog.csv`](docs/jira-backlog.csv) contient le
-backlog (un ticket par besoin fonctionnel) à importer. Les conventions détaillées sont dans [`CLAUDE.md`](CLAUDE.md).
+## Sécurité
 
-## Problèmes fréquents
-
-- `could not find driver` : activer `extension=pdo_mysql` (ou `pdo_sqlite`) dans `php.ini`.
-- `Vite manifest not found` : lancer `npm run dev` ou `npm run build`.
-- `Access denied for user 'root'` : vérifier `DB_USERNAME` et `DB_PASSWORD` dans `.env`.
-- Le PDF ne se télécharge pas : activer les extensions `dom` et `mbstring` dans `php.ini`.
+- `.env` (chaîne de connexion avec mot de passe) n'est jamais commité : seul `.env.example` l'est.
+- Mots de passe hachés avec bcrypt, jamais renvoyés dans une réponse.
+- Chaque contrôleur ne garde que les champs prévus (`utils/choisir.js`) : un client ne peut pas changer `_id`, `role`
+  ou `etat` en les ajoutant au JSON. L'e-mail de connexion est converti en texte (pas d'injection NoSQL).
+- La connexion renvoie un **jeton JWT** (identifiant et rôle, signés avec `JWT_SECRET`, valable 2 h). Le middleware
+  `exigerConnexion` le vérifie : en-tête `Authorization: Bearer <jeton>`, signature, expiration, compte toujours actif.
+  Il protège `GET /api/utilisateurs/moi` ; les routes CRUD restent ouvertes pour la démonstration. Étape suivante : le
+  placer sur chaque route et vérifier le rôle, comme les Policies de l'application Laravel.
+- Sans `JWT_SECRET` dans `.env`, une clé de développement signe les jetons (le serveur l'annonce au démarrage) ; en
+  production (`NODE_ENV=production`), la clé est obligatoire.
