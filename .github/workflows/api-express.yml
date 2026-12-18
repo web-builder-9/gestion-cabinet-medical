@@ -1,15 +1,9 @@
 name: API Express
 
-# Tests de l'API Express + MongoDB (dossier api-express/), à chaque modification de ce dossier.
+# Tests de l'API Express + MongoDB à chaque push et à chaque pull request.
 on:
   push:
-    paths:
-      - 'api-express/**'
-      - '.github/workflows/api-express.yml'
   pull_request:
-    paths:
-      - 'api-express/**'
-      - '.github/workflows/api-express.yml'
 
 permissions:
   contents: read
@@ -18,10 +12,6 @@ jobs:
   api:
     runs-on: ubuntu-latest
     name: Node 22 + MongoDB 8
-
-    defaults:
-      run:
-        working-directory: api-express
 
     # Un serveur MongoDB local pour la CI (en démonstration, l'API utilise MongoDB Atlas).
     services:
@@ -50,7 +40,6 @@ jobs:
         with:
           node-version: '22'
           cache: npm
-          cache-dependency-path: api-express/package-lock.json
 
       - name: Installer les dépendances
         run: npm ci
