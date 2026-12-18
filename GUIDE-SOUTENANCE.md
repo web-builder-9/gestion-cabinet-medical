@@ -272,8 +272,9 @@ dossier pour le même patient → 409 ».
 - **Comment l'API sait-elle qui est connecté ?** La connexion renvoie un jeton JWT ; le middleware `exigerConnexion`
   le vérifie sur les routes protégées (`GET /api/utilisateurs/moi`). Les routes CRUD restent ouvertes pour la
   démonstration ; étape suivante : les protéger et vérifier le rôle.
-- **Lien avec l'application Laravel ?** Mêmes classes et mêmes règles (RG-02, RG-12, RG-17, RG-23), autre technologie
-  et autre base. Cette API pourrait servir de back-end à une application mobile.
+- **Lien avec l'application Laravel ?** Elle est archivée dans le tag `laravel-v1` (branche `archive/laravel`).
+  Mêmes classes et mêmes règles (RG-02, RG-12, RG-17, RG-23), autre technologie et autre base. Cette API pourrait
+  servir de back-end à une application mobile.
 
 ## 9. Déroulé conseillé (environ 12 minutes)
 

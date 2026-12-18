@@ -1,10 +1,20 @@
-# API Express du cabinet médical
+# Gestion d'un cabinet médical — API Express + MongoDB
+
+Projet d'intégration de 3e année de Licence en développement web et multimédia (ISET Djerba, 2026-2027).
+
+Équipe : Mohamed Ali Sahlaoui, Houssem Ghandri, Wassim Ibn Rhouma, Sofiane Haj Smail.
+Encadrante : Mme Mouna Kort.
 
 API REST qui implémente le **CRUD des 12 classes du diagramme de classes** avec **Express** et **MongoDB**
 (séance du 29/11/2026). La base de données est hébergée dans le cloud sur **MongoDB Atlas** ; l'API se teste avec
 **Postman** (collection fournie dans [`postman/`](postman)).
 
 Le guide pour présenter et défendre le code est dans [`GUIDE-SOUTENANCE.md`](GUIDE-SOUTENANCE.md).
+
+> **Application Laravel** : la première version du projet (application web Laravel complète : 30 besoins
+> fonctionnels, 17 maquettes) est archivée dans le tag
+> [`laravel-v1`](https://github.com/web-builder-9/gestion-cabinet-medical/releases/tag/laravel-v1) et la branche
+> [`archive/laravel`](https://github.com/web-builder-9/gestion-cabinet-medical/tree/archive/laravel).
 
 | Outil                | Rôle                                                                     |
 | -------------------- | ------------------------------------------------------------------------ |
@@ -39,7 +49,8 @@ Les données se consultent ensuite dans Atlas (*Browse Collections*) ou avec Mon
 ## 2. Installer et lancer
 
 ```bash
-cd api-express
+git clone https://github.com/web-builder-9/gestion-cabinet-medical.git
+cd gestion-cabinet-medical
 npm install
 cp .env.example .env        # Windows : copy .env.example .env
 # Ouvrir .env et coller la chaîne Atlas dans MONGODB_URI
@@ -63,7 +74,10 @@ Comptes de démonstration (mot de passe `password`) : `admin@cabinet.test`, `sec
 
 ## 3. Tester avec Postman
 
-1. Postman → **Import** → fichier `postman/cabinet-medical.postman_collection.json`.
+1. Postman → **Import**, au choix :
+   - **Link** : coller l'adresse de la collection (toujours la version de `main`, sans cloner le dépôt) :
+     `https://raw.githubusercontent.com/web-builder-9/gestion-cabinet-medical/main/postman/cabinet-medical.postman_collection.json`
+   - **File** : le fichier `postman/cabinet-medical.postman_collection.json` du dépôt cloné.
 2. La variable `baseUrl` de la collection vaut `http://localhost:3000/api`.
 3. Lancer toute la collection (**Run**), ou les requêtes une par une, **dans l'ordre des dossiers** : chaque
    « Créer » garde l'identifiant obtenu dans une variable (`{{specialiteId}}`, `{{medecinId}}`…) que les requêtes
@@ -148,7 +162,7 @@ Les dates s'envoient avec le fuseau de Djerba (`+01:00`) ; MongoDB les enregistr
 ## Organisation du code
 
 ```text
-api-express/
+gestion-cabinet-medical/
 ├── server.js               point d'entrée : lit .env, se connecte à MongoDB, démarre Express
 ├── src/
 │   ├── app.js              application Express : middlewares, routes, gestion des erreurs
@@ -160,7 +174,8 @@ api-express/
 │   └── utils/              ErreurApi, choisir (champs autorisés), dates, jeton (JWT)
 ├── scripts/seed.js         données de démonstration
 ├── tests/                  tests node:test + supertest
-└── postman/                collection Postman
+├── postman/                collection Postman
+└── .github/workflows/      intégration continue (api-express.yml)
 ```
 
 ## Tests
@@ -172,7 +187,7 @@ npm test
 Les tests sans base (règles, erreurs d'Express) tournent partout. Les tests du CRUD ont besoin d'une base **dédiée**,
 vidée avant chaque test : `MONGODB_URI_TEST` dans `.env`, dont le nom de base doit contenir `test`
 (par exemple `mongodb://localhost:27017/cabinet_medical_test`, ou une base `cabinet_medical_test` sur Atlas).
-Sans elle, ils sont ignorés. GitHub Actions ([`api-express.yml`](../.github/workflows/api-express.yml)) les lance à
+Sans elle, ils sont ignorés. GitHub Actions ([`api-express.yml`](.github/workflows/api-express.yml)) les lance à
 chaque push avec un serveur MongoDB, remplit une base de démonstration et exécute toute la collection Postman.
 
 ## Dépannage le jour de la démo
@@ -203,3 +218,13 @@ Plan B sans Internet : installer MongoDB Community Server, mettre
   placer sur chaque route et vérifier le rôle, comme les Policies de l'application Laravel.
 - Sans `JWT_SECRET` dans `.env`, une clé de développement signe les jetons (le serveur l'annonce au démarrage) ; en
   production (`NODE_ENV=production`), la clé est obligatoire.
+
+## Travailler en équipe
+
+1. Partir d'une `main` à jour : `git checkout main && git pull`.
+2. Une branche par fonctionnalité : `git checkout -b feature/ma-fonctionnalite` (jamais de push direct sur `main`).
+3. `npm test` avant chaque commit ; petits commits au format `type: description`
+   (`feat`, `fix`, `refactor`, `test`, `docs`, `chore`, `ci`).
+4. Pull request relue par un autre membre, CI au vert (onglet *Actions*), puis fusion.
+
+Les conventions détaillées sont dans [`CLAUDE.md`](CLAUDE.md).

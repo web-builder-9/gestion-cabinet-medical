@@ -1,7 +1,7 @@
 {
   "info": {
     "name": "Cabinet médical — API Express",
-    "description": "CRUD des 12 classes du diagramme de classes (Express + MongoDB Atlas).\n\n1. Démarrer l'API : `npm run dev` dans le dossier api-express (et `npm run seed` pour les données de démonstration).\n2. Exécuter les dossiers dans l'ordre (bouton Run sur la collection, ou requête par requête) : chaque « Créer »\n   enregistre l'identifiant obtenu dans une variable de la collection ({{specialiteId}}, {{medecinId}}…).\n3. Les suppressions sont regroupées à la fin (dossier 14), dans l'ordre inverse des dépendances :\n   on ne supprime pas une spécialité tant qu'un médecin l'exerce.",
+    "description": "CRUD des 12 classes du diagramme de classes (Express + MongoDB Atlas).\n\n1. Démarrer l'API : `npm run dev` à la racine du dépôt (et `npm run seed` pour les données de démonstration).\n2. Exécuter les dossiers dans l'ordre (bouton Run sur la collection, ou requête par requête) : chaque « Créer »\n   enregistre l'identifiant obtenu dans une variable de la collection ({{specialiteId}}, {{medecinId}}…).\n3. Les suppressions sont regroupées à la fin (dossier 14), dans l'ordre inverse des dépendances :\n   on ne supprime pas une spécialité tant qu'un médecin l'exerce.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
